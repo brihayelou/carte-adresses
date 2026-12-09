@@ -493,7 +493,7 @@
     candidates=candidates.filter(p=>!removed.has(p.id));
     refresh();
   }
-  // Les zones automatiques sont consultables, mais ne capturent pas le déplacement de la carte.
+  // Les zones visibles peuvent être déplacées directement avec les mêmes contraintes géométriques.
   const visibilityButton=document.createElement('button');
   visibilityButton.id='toggleAccLoopsBtn';visibilityButton.type='button';visibilityButton.className='map-round-button';
   visibilityButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5a8 8 0 1 1-3 6"/><path d="M3 5h4v4"/><path d="m13 7-3 5h4l-3 5"/></svg>';
@@ -511,14 +511,14 @@
       if(!loopsVisible||loop.active===false||loop.id===selectedId){zone?.clear();continue;}
       const sites=allMembers(loop).filter(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon));
       if(!sites.length){zone?.clear();continue;}
-      if(!zone){zone=new AccAssistedZone(map,()=>{},{readOnly:true});overviewZones.set(loop.id,zone);}
+      if(!zone){zone=new AccAssistedZone(map,message=>{zone.polygon?.getElement()?.setAttribute('aria-description',message);},{showHandles:false});overviewZones.set(loop.id,zone);}
       const limit=Math.min(loop.km,...loop.members.map(id=>Number(loop.memberLimits?.[id])||20))*1000;
-      zone.update(sites,limit,loop.color||'#007c83');
+      zone.update(sites,limit,loop.color||'#007c83',p=>visiblePoints.filter(x=>!isProducerMarkerHidden(x)).some(x=>map.latLngToContainerPoint([x.lat,x.lon]).distanceTo(map.latLngToContainerPoint([p.lat,p.lon]))<16));
       if(zone.polygon&&zone.boundPolygon!==zone.polygon){
         zone.polygon.bindTooltip(esc(loop.name));
-        zone.polygon.on('click',()=>show(loop.id));zone.boundPolygon=zone.polygon;
+        zone.polygon.on('click',()=>{if(performance.now()<zone.skipClickUntil)return;show(loop.id);});zone.boundPolygon=zone.polygon;
         const element=zone.polygon.getElement();
-        if(element){element.setAttribute('role','button');element.setAttribute('tabindex','0');element.setAttribute('aria-label','Ouvrir la boucle '+loop.name);element.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(loop.id);}});}
+        if(element){element.setAttribute('role','button');element.setAttribute('tabindex','0');element.setAttribute('aria-label','Déplacer la zone ou ouvrir la boucle '+loop.name);element.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(loop.id);}});}
       }
     }
     const shown=loopsVisible&&(loops.some(x=>x.active!==false)||Boolean(current()));
